@@ -1,0 +1,169 @@
+# ==================================================
+# PRUEBA BASICA: ESP32 DevKit V1 (30 pines) + OLED 0.96" I2C
+#
+# Objetivo: comprobar que la placa y la pantalla funcionan.
+# Muestra la hora, el estado del WiFi, la IP, la señal y el
+# tiempo encendido. Se cambia de pagina cada 4 segundos.
+#
+# Conexion OLED -> ESP32:
+#   VCC -> 3V3
+#   GND -> GND
+#   SDA -> GPIO21 (D21)
+#   SCL -> GPIO22 (D22)
+# ==================================================
+
+esphome:
+  name: prueba-esp32-oled
+  friendly_name: Prueba ESP32 OLED
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Si no conecta al WiFi, crea esta red para poder configurarlo.
+  ap:
+    ssid: "Prueba-ESP32-Rescate"
+    password: !secret ap_password
+
+captive_portal:
+
+logger:
+
+ota:
+  - platform: esphome
+
+web_server:
+  port: 80
+
+# Hora por internet (NTP), con el horario de verano de España.
+time:
+  - platform: sntp
+    id: reloj
+    timezone: "CET-1CEST,M3.5.0,M10.5.0/3"
+
+# ==================================================
+# BUS I2C (pines I2C por defecto del ESP32)
+# scan: true muestra en el log las direcciones encontradas.
+# La OLED suele estar en 0x3C. Si el puente "IIC address
+# select" esta en la otra posicion, sera 0x3D.
+# ==================================================
+i2c:
+  id: bus_i2c
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+  frequency: 400kHz
+
+font:
+  - file: "gfonts://Roboto"
+    id: fuente_10
+    size: 10
+
+  - file: "gfonts://Roboto"
+    id: fuente_12
+    size: 12
+
+  - file: "gfonts://Roboto"
+    id: fuente_28
+    size: 28
+
+sensor:
+  - platform: wifi_signal
+    id: senal_wifi
+    name: "Senal WiFi"
+    update_interval: 10s
+
+  - platform: uptime
+    id: tiempo_encendido
+    name: "Tiempo encendido"
+    update_interval: 10s
+
+  # Temperatura interna del chip ESP32 (orientativa).
+  - platform: internal_temperature
+    id: temp_chip
+    name: "Temperatura chip"
+    update_interval: 30s
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      id: ip_placa
+      name: "Direccion IP"
+    ssid:
+      id: red_wifi
+      name: "Red WiFi"
+
+# LED azul de la placa (GPIO2): parpadea para saber que el programa corre.
+output:
+  - platform: gpio
+    pin: GPIO2
+    id: led_azul
+
+interval:
+  - interval: 1s
+    then:
+      - output.turn_on: led_azul
+      - delay: 100ms
+      - output.turn_off: led_azul
+
+  # Cambio automatico de pagina cada 4 segundos.
+  - interval: 4s
+    then:
+      - display.page.show_next: oled
+
+display:
+  - platform: ssd1306_i2c
+    id: oled
+    i2c_id: bus_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    # Si la imagen sale al reves, cambiar a 180.
+    rotation: 0
+    update_interval: 1s
+
+    pages:
+      # ---------- Pagina 1: reloj ----------
+      - id: pagina_reloj
+        lambda: |-
+          it.filled_rectangle(0, 0, 128, 14, COLOR_ON);
+          it.print(2, 1, id(fuente_10), COLOR_OFF, "PRUEBA ESP32");
+          it.print(126, 1, id(fuente_10), COLOR_OFF, TextAlign::TOP_RIGHT,
+                   id(wifi_conectado).state ? "WiFi" : "--");
+
+          auto ahora = id(reloj).now();
+          if (ahora.is_valid()) {
+            it.strftime(64, 17, id(fuente_28), TextAlign::TOP_CENTER, "%H:%M:%S", ahora);
+            it.strftime(64, 50, id(fuente_12), TextAlign::TOP_CENTER, "%d/%m/%Y", ahora);
+          } else {
+            it.print(64, 26, id(fuente_12), TextAlign::TOP_CENTER, "Esperando hora...");
+          }
+
+      # ---------- Pagina 2: red y sistema ----------
+      - id: pagina_sistema
+        lambda: |-
+          it.filled_rectangle(0, 0, 128, 14, COLOR_ON);
+          it.print(2, 1, id(fuente_10), COLOR_OFF, "SISTEMA");
+
+          if (id(wifi_conectado).state) {
+            it.printf(0, 16, id(fuente_10), "Red: %s", id(red_wifi).state.c_str());
+            it.printf(0, 28, id(fuente_10), "IP:  %s", id(ip_placa).state.c_str());
+            it.printf(0, 40, id(fuente_10), "Senal: %.0f dBm", id(senal_wifi).state);
+          } else {
+            it.print(0, 22, id(fuente_12), "WiFi desconectado");
+            it.print(0, 38, id(fuente_10), "AP: Prueba-ESP32-Rescate");
+          }
+
+          const uint32_t s = (uint32_t) id(tiempo_encendido).state;
+          it.printf(0, 52, id(fuente_10), "On: %uh %02um  Chip: %.0fC",
+                    s / 3600, (s / 60) % 60, id(temp_chip).state);
+
+binary_sensor:
+  - platform: template
+    id: wifi_conectado
+    internal: true
+    lambda: 'return wifi::global_wifi_component->is_connected();'
