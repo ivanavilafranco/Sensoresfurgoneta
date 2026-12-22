@@ -1,0 +1,163 @@
+esphome:
+  name: trampillas-camper
+  friendly_name: Trampillas Camper
+
+esp8266:
+  board: nodemcuv2
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Trampillas-Camper"
+    password: !secret ap_password
+
+captive_portal:
+
+logger:
+
+api:
+
+ota:
+  platform: esphome
+
+web_server:
+  port: 80
+
+mqtt:
+  broker: 192.168.1.135
+  port: 1884
+  topic_prefix: trampillas-camper
+  discovery: false
+  reboot_timeout: 0s
+  keepalive: 15s
+  clean_session: true
+  log_topic: null
+
+i2c:
+  sda: GPIO14
+  scl: GPIO12
+  scan: true
+  frequency: 50000
+
+font:
+  - file: "gfonts://Roboto"
+    id: font_small
+    size: 10
+
+globals:
+  - id: servo_1_estado
+    type: int
+    restore_value: no
+    initial_value: "0"
+
+output:
+  - platform: esp8266_pwm
+    pin: GPIO13
+    id: pwm_servo_1
+    frequency: 50 Hz
+
+servo:
+  - id: servo_1
+    output: pwm_servo_1
+    min_level: 3%
+    idle_level: 7.5%
+    max_level: 12%
+    auto_detach_time: 1s
+
+number:
+  - platform: template
+    name: "Servo 1 Grados"
+    id: servo_1_grados
+    min_value: 0
+    max_value: 90
+    step: 1
+    optimistic: true
+    restore_value: false
+    command_topic: "trampillas-camper/servo1/set"
+    state_topic: "trampillas-camper/servo1/state"
+    set_action:
+      - globals.set:
+          id: servo_1_estado
+          value: !lambda "return (int)x;"
+      - servo.write:
+          id: servo_1
+          level: !lambda |-
+            return (x / 90.0f) * 1.0f - 0.5f;
+
+button:
+  - platform: template
+    name: "Cerrar Trampilla"
+    on_press:
+      - number.set:
+          id: servo_1_grados
+          value: 0
+
+  - platform: template
+    name: "Trampilla Media"
+    on_press:
+      - number.set:
+          id: servo_1_grados
+          value: 45
+
+  - platform: template
+    name: "Abrir Trampilla"
+    on_press:
+      - number.set:
+          id: servo_1_grados
+          value: 90
+
+text_sensor:
+  - platform: template
+    name: "Estado Trampilla"
+    lambda: |-
+      int g = id(servo_1_estado);
+
+      if (g <= 5) {
+        return {"CERRADA"};
+      }
+
+      if (g >= 85) {
+        return {"ABIERTA"};
+      }
+
+      return {"MEDIA"};
+
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 2s
+    lambda: |-
+      int g = id(servo_1_estado);
+
+      it.printf(0, 0, id(font_small), "TRAMPILLA AIRE");
+
+      if (g <= 5) {
+        it.printf(0, 18, id(font_small), "Estado: CERRADA");
+      } else if (g >= 85) {
+        it.printf(0, 18, id(font_small), "Estado: ABIERTA");
+      } else {
+        it.printf(0, 18, id(font_small), "Estado: MEDIA");
+      }
+
+      it.printf(0, 38, id(font_small), "Apertura: %d", g);
+      it.printf(0, 56, id(font_small), "Servo 1 - D7");
+sensor:
+  - platform: mqtt_subscribe
+    name: "Comando Servo 1 MQTT"
+    id: comando_servo_1_mqtt
+    topic: trampillas-camper/servo1/set
+    on_value:
+      then:
+        - globals.set:
+            id: servo_1_estado
+            value: !lambda "return (int)x;"
+        - servo.write:
+            id: servo_1
+            level: !lambda |-
+              float v = x;
+              if (v < 0) v = 0;
+              if (v > 90) v = 90;
+              return (v / 90.0f) * 1.0f - 0.5f;
