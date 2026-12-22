@@ -1,0 +1,94 @@
+esphome:
+  name: alarma-camper
+  friendly_name: Alarma Camper
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Alarma-Camper"
+    password: !secret ap_password
+
+logger:
+
+ota:
+  platform: esphome
+
+web_server:
+  port: 80
+
+binary_sensor:
+  - platform: gpio
+    name: "Puerta lateral"
+    pin:
+      number: GPIO0
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: door
+
+  - platform: gpio
+    name: "Puertas traseras"
+    pin:
+      number: GPIO1
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: door
+
+  - platform: gpio
+    name: "Sensor inclinacion"
+    pin:
+      number: GPIO10
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: vibration
+    filters:
+      - delayed_on: 100ms
+      - delayed_off: 1s
+
+  - platform: gpio
+    name: "PIR salon delantero"
+    pin:
+      number: GPIO3
+      mode: INPUT
+    device_class: motion
+    filters:
+      - delayed_off: 30s
+
+  - platform: gpio
+    name: "PIR salon trasero"
+    pin:
+      number: GPIO4
+      mode: INPUT
+    device_class: motion
+    filters:
+      - delayed_off: 30s
+
+  - platform: gpio
+    name: "Detector humo"
+    pin:
+      number: GPIO5
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: smoke
+
+  - platform: gpio
+    name: "Detector gas"
+    pin:
+      number: GPIO6
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: gas
+
+  - platform: gpio
+    name: "Boton panico"
+    pin:
+      number: GPIO7
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: safety
