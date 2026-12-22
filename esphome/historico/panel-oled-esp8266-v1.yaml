@@ -9,12 +9,12 @@ esp8266:
 # CONEXION WIFI
 # ==================================================
 wifi:
-  ssid: "DIGIFIBRA-Eb3A"
+  ssid: !secret wifi_ssid
   password: !secret wifi_password
 
   ap:
     ssid: "Panel-Camper-Rescate"
-    password: "Camper12345"
+    password: !secret ap_password
 
 captive_portal:
 

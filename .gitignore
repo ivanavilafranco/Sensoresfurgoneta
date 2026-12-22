@@ -1,0 +1,16 @@
+# Claves de ESPHome: nunca se suben. Usar esphome/secrets.yaml.example como plantilla.
+secrets.yaml
+
+# Carpetas de compilación de ESPHome / PlatformIO / Arduino
+.esphome/
+.pioenvs/
+.piolibdeps/
+.pio/
+build/
+
+# Editores y sistema
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
