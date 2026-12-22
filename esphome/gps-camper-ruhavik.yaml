@@ -1,0 +1,156 @@
+# Rastreador para ESP32-C3 Super Mini, GPS NMEA y OLED SSD1306 I2C 128x64.
+substitutions:
+  tiempo_por_pantalla: 5s
+  # Usa true solo para probar la pantalla con datos simulados.
+  modo_demo: "false"
+  # Copia el servidor, puerto e ID de la unidad Wialon IPS y activa el envío.
+  enviar_a_ruhavik: "false"
+  servidor_ruhavik: ""
+  puerto_ruhavik: "0"
+  id_ruhavik: ""
+  tiempo_por_envio: 30s
+  pin_oled_sda: GPIO4
+  pin_oled_scl: GPIO5
+  pin_gps_rx: GPIO6
+
+esphome:
+  name: gps-camper-oled
+  friendly_name: GPS Camper OLED
+  includes:
+    - include/ruhavik.h
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: arduino
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+
+time:
+  - platform: sntp
+    id: reloj
+    timezone: Europe/Madrid
+  # Ambas fuentes ajustan el mismo reloj del ESP32.
+  - platform: gps
+    gps_id: receptor_gps
+    timezone: Europe/Madrid
+
+i2c:
+  sda: ${pin_oled_sda}
+  scl: ${pin_oled_scl}
+  scan: true
+
+uart:
+  id: uart_gps
+  rx_pin: ${pin_gps_rx}
+  baud_rate: 9600
+
+gps:
+  id: receptor_gps
+  uart_id: uart_gps
+
+font:
+  - file: "gfonts://Roboto Mono"
+    id: texto
+    size: 12
+  - file: "gfonts://Roboto Mono"
+    id: reloj_grande
+    size: 24
+
+display:
+  - platform: ssd1306_i2c
+    id: pantalla_camper
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 1s
+    pages:
+      - id: pagina_reloj
+        lambda: |-
+          const auto hora = id(reloj).now();
+          if (hora.is_valid()) {
+            it.strftime(0, 0, id(reloj_grande), "%H:%M:%S", hora);
+            it.strftime(0, 30, id(texto), "%d/%m/%Y", hora);
+          } else {
+            it.print(0, 6, id(texto), "Esperando hora");
+          }
+          it.print(0, 49, id(texto), network::is_connected()
+              ? "WiFi conectado" : "WiFi sin conexion");
+      - id: pagina_gps
+        lambda: |-
+          constexpr bool demo = ${modo_demo};
+          it.print(0, 0, id(texto), demo ? "GPS SIMULADO" : "DATOS GPS");
+          const auto posicion = demo ? camper_ruhavik::posicion_demo
+              : camper_ruhavik::leer_posicion(id(receptor_gps).get_tiny_gps());
+          if (!posicion.valida()) {
+            it.print(0, 20, id(texto), "Buscando GPS...");
+            return;
+          }
+          if (posicion.velocidad != camper_ruhavik::sin_dato) {
+            it.printf(0, 17, id(texto), "Vel: %d km/h", posicion.velocidad);
+          }
+          if (posicion.satelites != camper_ruhavik::sin_dato) {
+            it.printf(0, 33, id(texto), "Satelites: %d", posicion.satelites);
+          }
+          if (posicion.altitud != camper_ruhavik::sin_dato) {
+            it.printf(0, 49, id(texto), "Altitud: %d m", posicion.altitud);
+          }
+      - id: pagina_posicion
+        lambda: |-
+          constexpr bool demo = ${modo_demo};
+          it.print(0, 0, id(texto), demo ? "POSICION DEMO" : "POSICION GPS");
+          const auto posicion = demo ? camper_ruhavik::posicion_demo
+              : camper_ruhavik::leer_posicion(id(receptor_gps).get_tiny_gps());
+          if (!posicion.valida()) {
+            it.print(0, 24, id(texto), "Sin posicion GPS");
+            return;
+          }
+          it.printf(0, 19, id(texto), "Lat: %.5f", posicion.latitud);
+          it.printf(0, 37, id(texto), "Lon: %.5f", posicion.longitud);
+
+      - id: pagina_ruhavik
+        lambda: |-
+          constexpr bool habilitado = ${enviar_a_ruhavik};
+          constexpr bool demo = ${modo_demo};
+          constexpr camper_ruhavik::Destino destino{
+              "${servidor_ruhavik}", ${puerto_ruhavik}, "${id_ruhavik}"};
+          it.print(0, 0, id(texto), "RUHAVIK");
+          it.print(0, 18, id(texto), demo ? "POSICION DEMO" : "POSICION REAL");
+          if (!habilitado) {
+            it.print(0, 38, id(texto), "Envio desactivado");
+          } else if (!destino.valido()) {
+            it.print(0, 38, id(texto), "Configura unidad");
+          } else if (!network::is_connected()) {
+            it.print(0, 38, id(texto), "WiFi sin conexion");
+          } else if (!demo && !camper_ruhavik::leer_posicion(id(receptor_gps).get_tiny_gps()).valida()) {
+            it.print(0, 38, id(texto), "Sin posicion GPS");
+          } else {
+            it.print(0, 38, id(texto), camper_ruhavik::mensaje());
+          }
+
+interval:
+  - interval: ${tiempo_por_pantalla}
+    then:
+      - display.page.show_next: pantalla_camper
+      - component.update: pantalla_camper
+  - interval: ${tiempo_por_envio}
+    then:
+      - lambda: |-
+          constexpr bool habilitado = ${enviar_a_ruhavik};
+          constexpr bool demo = ${modo_demo};
+          constexpr camper_ruhavik::Destino destino{
+              "${servidor_ruhavik}", ${puerto_ruhavik}, "${id_ruhavik}"};
+          if (!habilitado || !network::is_connected()) return;
+          if (!destino.valido()) {
+            ESP_LOGW("ruhavik", "Configura el servidor, puerto e ID de la unidad");
+            return;
+          }
+          const auto posicion = demo ? camper_ruhavik::posicion_demo
+              : camper_ruhavik::leer_posicion(id(receptor_gps).get_tiny_gps());
+          if (posicion.valida()) {
+            camper_ruhavik::enviar(destino, posicion);
+          }
