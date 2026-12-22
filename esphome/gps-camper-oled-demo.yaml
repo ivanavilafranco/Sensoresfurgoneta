@@ -1,0 +1,126 @@
+# Configuración de prueba para ESP32-C3 Super Mini y OLED SSD1306 I2C 128x64.
+# Edita el Wi-Fi y comprueba el modelo de tu placa antes de instalar.
+substitutions:
+  tiempo_por_pantalla: 5s
+  modo_demo: "true"
+  pin_oled_sda: GPIO4
+  pin_oled_scl: GPIO5
+  pin_gps_rx: GPIO6
+
+esphome:
+  name: gps-camper-oled
+  friendly_name: GPS Camper OLED
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+time:
+  - platform: sntp
+    id: reloj
+    timezone: Europe/Madrid
+
+i2c:
+  sda: ${pin_oled_sda}
+  scl: ${pin_oled_scl}
+  scan: true
+
+uart:
+  id: uart_gps
+  rx_pin: ${pin_gps_rx}
+  baud_rate: 9600
+
+gps:
+  uart_id: uart_gps
+  update_interval: 2s
+  latitude:
+    id: gps_latitud
+    internal: true
+  longitude:
+    id: gps_longitud
+    internal: true
+  speed:
+    id: gps_velocidad
+    internal: true
+  altitude:
+    id: gps_altitud
+    internal: true
+  satellites:
+    id: gps_satelites
+    internal: true
+
+font:
+  - file: "gfonts://Roboto Mono"
+    id: texto
+    size: 12
+  - file: "gfonts://Roboto Mono"
+    id: reloj_grande
+    size: 24
+
+display:
+  - platform: ssd1306_i2c
+    id: pantalla_camper
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 1s
+    pages:
+      - id: pagina_reloj
+        lambda: |-
+          const auto hora = id(reloj).now();
+          if (hora.is_valid()) {
+            it.strftime(0, 0, id(reloj_grande), "%H:%M:%S", hora);
+            it.strftime(0, 30, id(texto), "%d/%m/%Y", hora);
+          } else {
+            it.print(0, 6, id(texto), "Sincronizando hora");
+          }
+          it.print(0, 49, id(texto), network::is_connected()
+              ? "WiFi conectado" : "WiFi sin conexion");
+      - id: pagina_gps
+        lambda: |-
+          constexpr bool demo = ${modo_demo};
+          it.print(0, 0, id(texto), demo ? "GPS SIMULADO" : "DATOS GPS");
+          if (demo) {
+            it.print(0, 17, id(texto), "Vel: 42 km/h");
+            it.print(0, 33, id(texto), "Satelites: 8");
+            it.print(0, 49, id(texto), "Altitud: 25 m");
+            return;
+          }
+          const float velocidad = id(gps_velocidad).state;
+          const float satelites = id(gps_satelites).state;
+          const float altitud = id(gps_altitud).state;
+          if (!std::isfinite(satelites) || satelites < 3) {
+            it.print(0, 20, id(texto), "Buscando GPS...");
+            return;
+          }
+          if (std::isfinite(velocidad)) {
+            it.printf(0, 17, id(texto), "Vel: %.0f km/h", velocidad);
+          }
+          it.printf(0, 33, id(texto), "Satelites: %.0f", satelites);
+          if (std::isfinite(altitud)) {
+            it.printf(0, 49, id(texto), "Altitud: %.0f m", altitud);
+          }
+      - id: pagina_posicion
+        lambda: |-
+          constexpr bool demo = ${modo_demo};
+          it.print(0, 0, id(texto), demo ? "POSICION DEMO" : "ULTIMA POSICION");
+          const float lat = demo ? 37.3891f : id(gps_latitud).state;
+          const float lon = demo ? -5.9845f : id(gps_longitud).state;
+          if (!std::isfinite(lat) || !std::isfinite(lon)) {
+            it.print(0, 24, id(texto), "Sin coordenadas");
+            return;
+          }
+          it.printf(0, 19, id(texto), "Lat: %.5f", lat);
+          it.printf(0, 37, id(texto), "Lon: %.5f", lon);
+
+interval:
+  - interval: ${tiempo_por_pantalla}
+    then:
+      - display.page.show_next: pantalla_camper
+      - component.update: pantalla_camper
