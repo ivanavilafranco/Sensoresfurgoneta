@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [Sin publicar]
 
+### Añadido
+- `prueba-esp32-oled.yaml`: prueba de la ESP32 DevKit V1 (WROOM-32, CH340) con OLED 0.96" en GPIO21/22.
+- Proyectos ESPHome que estaban solo en local (`C:\esphome`): rastreador GPS con Ruhavik, prueba de GPS en modo demo, alarma, trampilla con servo, cámara ESP32-CAM y sensor DHT11 + DS18B20. Las claves pasan a `!secret`.
+
 ### Pendiente
 - Panel v2 con ESP32 y pantalla TFT de 2.8". Ver la [hoja de ruta](docs/roadmap.md).
 

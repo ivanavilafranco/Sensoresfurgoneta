@@ -31,6 +31,13 @@ Encontrarás el detalle en [docs/arquitectura.md](docs/arquitectura.md).
 | Ruta | Qué es |
 |---|---|
 | [esphome/panel-oled-esp8266.yaml](esphome/panel-oled-esp8266.yaml) | **Panel actual.** NodeMCU ESP8266 con OLED, 12 páginas de menú y datos por MQTT |
+| [esphome/prueba-esp32-oled.yaml](esphome/prueba-esp32-oled.yaml) | Prueba de la placa ESP32 DevKit V1 + OLED 0.96" (reloj, red, sistema) |
+| [esphome/gps-camper-ruhavik.yaml](esphome/gps-camper-ruhavik.yaml) | Rastreador GPS en ESP32-C3 + OLED, con envío a Ruhavik ([include/ruhavik.h](esphome/include/ruhavik.h)) |
+| [esphome/gps-camper-oled-demo.yaml](esphome/gps-camper-oled-demo.yaml) | Prueba del GPS con datos simulados |
+| [esphome/alarma-camper.yaml](esphome/alarma-camper.yaml) | Alarma en ESP32-C3: puertas, inclinación, PIR, humo, gas y pánico |
+| [esphome/trampillas-servo.yaml](esphome/trampillas-servo.yaml) | Trampilla con servo por MQTT (ESP8266 + OLED) |
+| [esphome/camara-camper.yaml](esphome/camara-camper.yaml) | Cámara ESP32-CAM con streaming |
+| [esphome/sensor-ambiente-dht-ds18b20.yaml](esphome/sensor-ambiente-dht-ds18b20.yaml) | Temperatura y humedad (DHT11 + DS18B20) por MQTT |
 | [esphome/secrets.yaml.example](esphome/secrets.yaml.example) | Plantilla de claves. Cópiala como `secrets.yaml` |
 | [esphome/historico/](esphome/historico/) | Versiones anteriores del panel, solo como referencia |
 | [arduino/espnow-legacy/](arduino/espnow-legacy/) | Primera versión: sketches Arduino con ESP-NOW (DHT11, PIR + buzzer, pantalla) |

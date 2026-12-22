@@ -17,7 +17,7 @@
 - [ ] Probar la pantalla y el táctil con ESPHome
 - [ ] Interfaz con LVGL: páginas táctiles con los mismos datos que la v1
 - [ ] Encender y apagar relés Dingtian desde el táctil (topics `in/rN`)
-- [ ] **Tiempo según la ubicación:** leer el GPS de Venus OS por MQTT y pedir la previsión a [Open-Meteo](https://open-meteo.com/) (gratis y sin clave)
+- [ ] **Tiempo según la ubicación:** tomar la posición del GPS (de Venus OS o del rastreador [gps-camper-ruhavik](../esphome/gps-camper-ruhavik.yaml) publicándola por MQTT) y pedir la previsión a [Open-Meteo](https://open-meteo.com/) (gratis y sin clave)
 - [ ] Iconos del tiempo, temperatura exterior y previsión para las próximas horas
 
 ## Más adelante
